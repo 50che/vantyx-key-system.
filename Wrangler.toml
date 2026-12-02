@@ -1,1 +1,7 @@
+name = "vantyx-key-api"
+main = "Worker.js"
+compatibility_date = "2026-12-01"
 
+[[kv_namespaces]]
+binding = "KEYS"
+id = "8c61d2d58d924aac88e667aea3f72574"
