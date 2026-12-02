@@ -23,17 +23,24 @@ export default {
       return new Response(null, { headers: CORS });
     }
 
+    if (url.pathname === "/") {
+      return json({
+        service: "Vantyx Key API",
+        status: "online"
+      });
+    }
+
     if (url.pathname === "/generate" && request.method === "POST") {
       let body;
+
       try {
         body = await request.json();
       } catch {
         return json({ success: false, message: "Invalid JSON" }, 400);
       }
 
-      // Prototype identifier only. A production version must use a
-      // server-verified user/session ID and verified LootLabs completion.
       const clientId = body.clientId;
+
       if (
         typeof clientId !== "string" ||
         clientId.length < 8 ||
@@ -44,8 +51,8 @@ export default {
 
       const now = Date.now();
       const cooldownKey = `cooldown:${clientId}`;
-      const cooldownValue = await env.KEYS.get(cooldownKey);
-      const nextAvailable = cooldownValue ? Number(cooldownValue) : 0;
+      const cooldown = await env.KEYS.get(cooldownKey);
+      const nextAvailable = cooldown ? Number(cooldown) : 0;
 
       if (nextAvailable > now) {
         return json({
@@ -66,13 +73,13 @@ export default {
       await env.KEYS.put(
         `key:${key}`,
         JSON.stringify({ clientId, expiresAt }),
-        { expirationTtl: 60 * 60 }
+        { expirationTtl: 3600 }
       );
 
       await env.KEYS.put(
         cooldownKey,
         String(cooldownEndsAt),
-        { expirationTtl: 2 * 60 * 60 }
+        { expirationTtl: 7200 }
       );
 
       return json({
@@ -85,11 +92,17 @@ export default {
 
     if (url.pathname === "/verify" && request.method === "GET") {
       const key = url.searchParams.get("key");
+
       if (!key) {
-        return json({ success: false, valid: false, message: "Missing key" }, 400);
+        return json({
+          success: false,
+          valid: false,
+          message: "Missing key"
+        }, 400);
       }
 
       const stored = await env.KEYS.get(`key:${key}`);
+
       if (!stored) {
         return json({ success: true, valid: false });
       }
@@ -104,10 +117,6 @@ export default {
       });
     }
 
-    return json({
-      service: "Vantyx Key API",
-      status: "online",
-      endpoints: ["/generate", "/verify"]
-    });
+    return json({ success: false, message: "Not found" }, 404);
   }
 };
